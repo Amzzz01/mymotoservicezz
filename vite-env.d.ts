@@ -2,6 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_GEMINI_API_KEY: string;
+  /** Dev-only receipt scan fallback (npm run dev without vercel dev) */
+  readonly VITE_GOOGLE_VISION_API_KEY?: string;
   readonly VITE_MINDEE_API_KEY: string;
   readonly VITE_MINDEE_MODEL_ID: string; 
   readonly VITE_FIREBASE_API_KEY: string;

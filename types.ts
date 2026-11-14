@@ -12,6 +12,37 @@ export interface MaintenanceRecord {
   photos?: string[]; // Array of base64 or URLs
   notes?: string;
   vehicleId: string; // Link to specific vehicle
+  // Receipt scan extras (optional, older records won't have them)
+  shopName?: string;
+  items?: ReceiptItem[];
+}
+
+export type ReceiptItemType = 'part' | 'labour' | 'other';
+
+export interface ReceiptItem {
+  name: string;
+  type: ReceiptItemType;
+  qty: number;
+  amount: number; // Line total after discount (RM)
+}
+
+/** Normalised result returned by /api/scan-receipt (both Gemini and fallback paths). */
+export interface ReceiptScanResult {
+  source: 'gemini' | 'fallback';
+  date: string | null; // YYYY-MM-DD
+  shopName: string | null;
+  plate: string | null;
+  mileage: number | null;
+  items: ReceiptItem[];
+  partsTotal: number;
+  labourTotal: number;
+  grandTotal: number | null;
+  confidence: {
+    date: number;
+    total: number;
+    mileage: number;
+    items: number;
+  };
 }
 
 export interface Vehicle {
@@ -168,10 +199,20 @@ export interface ParsedReceiptData {
   totalCost: number;
   supplierName?: string;
   notes?: string;
+  // Receipt auto-fill v2
+  source?: 'gemini' | 'fallback';
+  plate?: string | null;
+  mileage?: number | null;
+  items?: ReceiptItem[];
+  grandTotal?: number | null;
+  /** Compressed receipt photo as a data URL (attached to the record). */
+  photoDataUrl?: string;
   confidence: {
     date: number;
     amount: number;
     overall: number;
+    mileage?: number;
+    items?: number;
   };
 }
 

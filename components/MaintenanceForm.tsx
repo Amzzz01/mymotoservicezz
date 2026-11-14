@@ -1,7 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { MaintenanceRecord, Vehicle, ParsedReceiptData } from '../types';
+import { MaintenanceRecord, Vehicle, ParsedReceiptData, ReceiptItem } from '../types';
 import ReceiptScanner from './ReceiptScanner';
+import ReceiptItemsTable, { itemsMismatch } from './ReceiptItemsTable';
 import { useApp } from '../context/AppContext';
+import { fmt } from '../translations';
+import { normalizePlate } from '../api/_lib/receiptParser';
+
+/** Fields that can be flagged amber after a receipt scan. */
+type ReviewField = 'date' | 'kilometers' | 'costs' | 'items';
+
+interface ScanInfo {
+  source: 'gemini' | 'fallback';
+  grandTotal: number | null;
+  plate: string | null;
+  /** 'matched' = bike auto-selected; 'mismatch' = plate didn't match any bike */
+  plateStatus: 'matched' | 'mismatch' | null;
+  kmFromOdometer: boolean;
+}
+
+const LOW_CONFIDENCE = 0.7;
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 interface MaintenanceFormProps {
   onAddRecord: (record: Omit<MaintenanceRecord, 'id'>) => void;
@@ -14,6 +32,8 @@ interface MaintenanceFormProps {
   openChoiceTrigger?: number;
   /** Nonce from the FAB quick-action sheet: opens the receipt scanner directly (Scan receipt) when it changes. */
   openScannerTrigger?: number;
+  /** Switch the active bike (used when a scanned receipt's plate matches another bike). */
+  onSelectVehicle?: (vehicleId: string) => void | Promise<void>;
 }
 
 const PlusIcon: React.FC<{ className?: string }> = ({ className }) => (
@@ -54,7 +74,8 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
   editingRecord = null,
   onCancelEdit,
   openChoiceTrigger,
-  openScannerTrigger
+  openScannerTrigger,
+  onSelectVehicle
 }) => {
   const { t } = useApp();
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
@@ -68,6 +89,46 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [showReceiptScanner, setShowReceiptScanner] = useState(false);
   const [showChoiceScreen, setShowChoiceScreen] = useState(false);
+  const [shopName, setShopName] = useState('');
+  const [items, setItems] = useState<ReceiptItem[]>([]);
+  const [scanInfo, setScanInfo] = useState<ScanInfo | null>(null);
+  const [reviewFields, setReviewFields] = useState<Set<ReviewField>>(new Set());
+
+  const needsReview = (f: ReviewField) => reviewFields.has(f);
+  const markReviewed = (f: ReviewField) =>
+    setReviewFields((prev) => {
+      if (!prev.has(f)) return prev;
+      const next = new Set(prev);
+      next.delete(f);
+      return next;
+    });
+
+  const baseInputCls =
+    'w-full bg-slate-50 dark:bg-slate-700 border rounded-md p-2 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500';
+  const inputCls = (f?: ReviewField) =>
+    `${baseInputCls} ${
+      f && needsReview(f)
+        ? 'border-amber-400 dark:border-amber-500 ring-1 ring-amber-400/60 bg-amber-50 dark:bg-amber-900/20'
+        : 'border-slate-300 dark:border-slate-600'
+    }`;
+
+  const resetScanState = () => {
+    setShopName('');
+    setItems([]);
+    setScanInfo(null);
+    setReviewFields(new Set());
+  };
+
+  /** Editing the item list keeps the parts/labour totals in sync. */
+  const handleItemsChange = (next: ReceiptItem[]) => {
+    setItems(next);
+    const labour = next.filter((i) => i.type === 'labour').reduce((a, i) => a + (Number(i.amount) || 0), 0);
+    const parts = next.filter((i) => i.type !== 'labour').reduce((a, i) => a + (Number(i.amount) || 0), 0);
+    setPartsCost(round2(parts).toString());
+    setLaborCost(round2(labour).toString());
+    markReviewed('items');
+    markReviewed('costs');
+  };
 
   // Load editing record data when editingRecord changes
   useEffect(() => {
@@ -79,6 +140,10 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
       setLaborCost(editingRecord.laborCost ? editingRecord.laborCost.toString() : '');
       setNotes(editingRecord.notes || '');
       setPhotos(editingRecord.photos || []);
+      setShopName(editingRecord.shopName || '');
+      setItems(editingRecord.items || []);
+      setScanInfo(null);
+      setReviewFields(new Set());
       setIsFormVisible(true);
       setShowReceiptScanner(false);
       setShowChoiceScreen(false);
@@ -105,30 +170,69 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
   }, [openScannerTrigger]);
 
   const handleReceiptScanned = (data: ParsedReceiptData, imageFile: File) => {
-    // Pre-fill form with scanned data
+    const conf = data.confidence;
+    const scannedItems = data.items || [];
+
+    // 1. Pick the bike: match the receipt's plate against registered bikes.
+    const plate = normalizePlate(data.plate);
+    const matched = plate ? vehicles.find((v) => normalizePlate(v.registrationNumber) === plate) : undefined;
+    const targetVehicle = matched || activeVehicle;
+    if (matched && activeVehicle && matched.id !== activeVehicle.id && onSelectVehicle) {
+      Promise.resolve(onSelectVehicle(matched.id)).catch((err) => console.error('Failed to switch bike:', err));
+    }
+    const plateStatus: ScanInfo['plateStatus'] = !plate
+      ? null
+      : matched
+        ? 'matched'
+        : vehicles.some((v) => v.registrationNumber)
+          ? 'mismatch'
+          : null; // user never saved plates: nothing to compare
+
+    // 2. Kilometers: receipt mileage if printed, else the bike's current odometer (to confirm).
+    const kmFromOdometer = data.mileage == null;
+    const km = data.mileage ?? targetVehicle?.currentOdometer;
+
+    // 3. Fill the form.
     setDate(data.date);
     setDescription(data.serviceDescription);
-    setPartsCost(data.partsCost.toString());
-    setLaborCost(data.laborCost.toString());
+    setKilometers(km != null ? String(km) : '');
+    setPartsCost(data.partsCost ? data.partsCost.toString() : '');
+    setLaborCost(data.laborCost ? data.laborCost.toString() : '');
+    setShopName(data.supplierName || '');
+    setItems(scannedItems);
+    if (data.notes) setNotes((prev) => (prev ? `${prev}\n\n${data.notes}` : data.notes!));
 
-    // Add notes if available
-    if (data.notes) {
-      setNotes(notes ? `${notes}\n\n${data.notes}` : data.notes);
+    // 4. Flag what the user should double-check.
+    const review = new Set<ReviewField>();
+    if (conf.date < LOW_CONFIDENCE) review.add('date');
+    if (kmFromOdometer || (conf.mileage ?? 0) < LOW_CONFIDENCE) review.add('kilometers');
+    const mismatch = itemsMismatch(scannedItems, data.grandTotal);
+    if (conf.amount < LOW_CONFIDENCE || mismatch) review.add('costs');
+    if (scannedItems.length && ((conf.items ?? 0) < LOW_CONFIDENCE || mismatch)) review.add('items');
+    if (data.source === 'fallback') {
+      review.add('costs');
+      if (scannedItems.length) review.add('items');
+    }
+    setReviewFields(review);
+    setScanInfo({
+      source: data.source || 'gemini',
+      grandTotal: data.grandTotal ?? null,
+      plate: data.plate || null,
+      plateStatus,
+      kmFromOdometer,
+    });
+
+    // 5. Attach the (already compressed) receipt photo.
+    if (data.photoDataUrl) {
+      setPhotos((prev) => [...prev, data.photoDataUrl!].slice(0, 5));
+    } else {
+      const reader = new FileReader();
+      reader.onloadend = () => setPhotos((prev) => [...prev, reader.result as string].slice(0, 5));
+      reader.readAsDataURL(imageFile);
     }
 
-    // Convert image to base64 and add to photos
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64String = reader.result as string;
-      setPhotos([...photos, base64String]);
-    };
-    reader.readAsDataURL(imageFile);
-
-    // Close scanner, show form
     setShowReceiptScanner(false);
     setIsFormVisible(true);
-
-    // Clear any errors
     setError('');
   };
 
@@ -167,6 +271,7 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
     setShowChoiceScreen(false);
     setError('');
     setPhotos([]);
+    resetScanState();
 
     // Reset form if editing
     if (editingRecord && onCancelEdit) {
@@ -211,6 +316,10 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
       return;
     }
 
+    const cleanItems: ReceiptItem[] = items
+      .map((i) => ({ ...i, name: i.name.trim(), amount: round2(Number(i.amount) || 0), qty: i.qty || 1 }))
+      .filter((i) => i.name);
+
     const recordData = {
       date,
       description,
@@ -221,7 +330,9 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
       partsCost: partsCost ? parseFloat(partsCost) : undefined,
       laborCost: laborCost ? parseFloat(laborCost) : undefined,
       notes: notes || undefined,
-      photos: photos.length > 0 ? photos : undefined
+      photos: photos.length > 0 ? photos : undefined,
+      shopName: shopName.trim() || undefined,
+      items: cleanItems.length > 0 ? cleanItems : undefined
     };
 
     if (editingRecord) {
@@ -240,6 +351,7 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
     setLaborCost('');
     setNotes('');
     setPhotos([]);
+    resetScanState();
     setError('');
     setIsFormVisible(false);
   };
@@ -358,6 +470,26 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
             {editingRecord ? t.editMaintenanceRecord : t.addMaintenanceRecord} - {activeVehicle.name}
           </h2>
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Receipt scan summary */}
+            {scanInfo && (
+              <div className="rounded-md border border-cyan-300 dark:border-cyan-700 bg-cyan-50 dark:bg-cyan-900/20 px-3 py-2.5 text-sm space-y-1">
+                <p className="font-medium text-cyan-800 dark:text-cyan-200">
+                  {scanInfo.source === 'gemini' ? t.scannedWithAi : t.scannedWithBackup}
+                </p>
+                {scanInfo.plateStatus === 'matched' && scanInfo.plate && (
+                  <p className="text-cyan-700 dark:text-cyan-300">✓ {fmt(t.vehicleMatched, { plate: scanInfo.plate })}</p>
+                )}
+                {scanInfo.plateStatus === 'mismatch' && scanInfo.plate && (
+                  <p className="text-amber-700 dark:text-amber-300">
+                    ⚠ {fmt(t.plateNoMatch, { plate: scanInfo.plate, bike: activeVehicle.name })}
+                  </p>
+                )}
+                {reviewFields.size > 0 && (
+                  <p className="text-amber-700 dark:text-amber-300">⚠ {t.fieldsToCheck}</p>
+                )}
+              </div>
+            )}
+
             {/* Basic Info */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -368,8 +500,11 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
                   type="date"
                   id="date"
                   value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md p-2 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    markReviewed('date');
+                  }}
+                  className={inputCls('date')}
                 />
               </div>
               <div>
@@ -380,10 +515,17 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
                   type="number"
                   id="kilometers"
                   value={kilometers}
-                  onChange={(e) => setKilometers(e.target.value)}
+                  onChange={(e) => {
+                    setKilometers(e.target.value);
+                    markReviewed('kilometers');
+                  }}
+                  onFocus={() => markReviewed('kilometers')}
                   placeholder={`Current: ${activeVehicle.currentOdometer.toLocaleString()} km`}
-                  className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md p-2 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
+                  className={inputCls('kilometers')}
                 />
+                {scanInfo?.kmFromOdometer && needsReview('kilometers') && (
+                  <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{t.kmFromOdometer}</p>
+                )}
               </div>
             </div>
 
@@ -398,13 +540,39 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={t.serviceDescPlaceholder}
                 rows={3}
-                className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md p-2 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
+                className={inputCls()}
+              />
+            </div>
+
+            {/* Shop / workshop */}
+            <div>
+              <label htmlFor="shopName" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t.shopName}
+              </label>
+              <input
+                type="text"
+                id="shopName"
+                value={shopName}
+                onChange={(e) => setShopName(e.target.value)}
+                placeholder={t.shopNamePlaceholder}
+                maxLength={80}
+                className={inputCls()}
               />
             </div>
 
             {/* Cost Tracking */}
             <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
               <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">{t.costBreakdown}</h3>
+              {items.length > 0 && (
+                <div className="mb-4">
+                  <ReceiptItemsTable
+                    items={items}
+                    onChange={handleItemsChange}
+                    grandTotal={scanInfo?.grandTotal}
+                    highlight={needsReview('items')}
+                  />
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="partsCost" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -414,11 +582,14 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
                     type="number"
                     id="partsCost"
                     value={partsCost}
-                    onChange={(e) => setPartsCost(e.target.value)}
+                    onChange={(e) => {
+                      setPartsCost(e.target.value);
+                      markReviewed('costs');
+                    }}
                     placeholder="0.00"
                     step="0.01"
                     min="0"
-                    className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md p-2 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
+                    className={inputCls('costs')}
                   />
                 </div>
                 <div>
@@ -429,11 +600,14 @@ const MaintenanceForm: React.FC<MaintenanceFormProps> = ({
                     type="number"
                     id="laborCost"
                     value={laborCost}
-                    onChange={(e) => setLaborCost(e.target.value)}
+                    onChange={(e) => {
+                      setLaborCost(e.target.value);
+                      markReviewed('costs');
+                    }}
                     placeholder="0.00"
                     step="0.01"
                     min="0"
-                    className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md p-2 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
+                    className={inputCls('costs')}
                   />
                 </div>
               </div>

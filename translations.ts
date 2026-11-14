@@ -52,6 +52,55 @@ export interface Translations {
   chooseMethod: string;
   scanReceipt: string;
   autoFillFromPhoto: string;
+  // Receipt auto-fill
+  receiptScansThisMonth: string;
+  resetsOn: string;
+  showDebug: string;
+  hideDebug: string;
+  debugEngine: string;
+  debugCompress: string;
+  debugConsole: string;
+  scanReceiptIntro: string;
+  takePhoto: string;
+  useCamera: string;
+  fromGallery: string;
+  loadingShort: string;
+  scanningReceipt: string;
+  scanningReceiptDesc: string;
+  scanUsuallyTakes: string;
+  scanFailed: string;
+  lowScanQuota: string;
+  lowQuotaMessage: string;
+  quotaResetsOn: string;
+  continueAnyway: string;
+  monthlyLimitReached: string;
+  quotaCheckFailed: string;
+  scanErrNotImage: string;
+  scanErrNotSignedIn: string;
+  scanErrAuth: string;
+  scanErrNoText: string;
+  scanErrTooLarge: string;
+  scanErrNetwork: string;
+  scanErrServer: string;
+  scannedWithAi: string;
+  scannedWithBackup: string;
+  fieldsToCheck: string;
+  vehicleMatched: string;
+  plateNoMatch: string;
+  kmFromOdometer: string;
+  shopName: string;
+  shopNamePlaceholder: string;
+  receiptItems: string;
+  itemName: string;
+  itemTypePart: string;
+  itemTypeLabour: string;
+  itemTypeOther: string;
+  addItem: string;
+  removeItem: string;
+  itemsTotal: string;
+  receiptTotal: string;
+  itemsMismatch: string;
+  itemsCostSync: string;
   manualEntry: string;
   typeDetailsYourself: string;
   costBreakdown: string;
@@ -667,6 +716,55 @@ export const translations: Record<Language, Translations> = {
     chooseMethod: 'Choose your preferred method',
     scanReceipt: 'Scan Receipt',
     autoFillFromPhoto: 'Auto-fill from photo',
+    // Receipt auto-fill
+    receiptScansThisMonth: 'Receipt scans this month',
+    resetsOn: 'Resets {date}',
+    showDebug: 'Show debug',
+    hideDebug: 'Hide debug',
+    debugEngine: 'Engine: Gemini 2.5 Flash (backup: Google Cloud Vision)',
+    debugCompress: 'Photos are shrunk to about 1600px before upload',
+    debugConsole: 'Check the browser console (F12) for detailed logs',
+    scanReceiptIntro: 'Take a photo or upload your workshop receipt. We\'ll fill in the date, items, costs and bike for you.',
+    takePhoto: 'Take Photo',
+    useCamera: 'Use camera',
+    fromGallery: 'From gallery',
+    loadingShort: 'Loading...',
+    scanningReceipt: 'Scanning receipt...',
+    scanningReceiptDesc: 'Reading items, costs and details with AI',
+    scanUsuallyTakes: 'This usually takes 3–8 seconds',
+    scanFailed: 'Scan failed',
+    lowScanQuota: 'Low scan quota',
+    lowQuotaMessage: 'You have only {n} scans left this month.',
+    quotaResetsOn: 'Your quota resets on {date}.',
+    continueAnyway: 'Continue anyway',
+    monthlyLimitReached: 'Monthly scan limit reached ({used}/{limit}). Resets on {date}.',
+    quotaCheckFailed: 'Unable to check scan quota. Please try again.',
+    scanErrNotImage: 'Please choose an image file (JPG, PNG).',
+    scanErrNotSignedIn: 'Please sign in again to scan receipts.',
+    scanErrAuth: 'Your session has expired. Please sign in again.',
+    scanErrNoText: 'Couldn\'t read this receipt. Try a clearer, well-lit photo, or enter the details manually.',
+    scanErrTooLarge: 'Image is too large. Try a smaller photo.',
+    scanErrNetwork: 'No connection. Check your internet and try again.',
+    scanErrServer: 'Scanning is unavailable right now. Please try again later or enter the details manually.',
+    scannedWithAi: 'Filled from your receipt with AI. Please check before saving.',
+    scannedWithBackup: 'Filled from your receipt (basic mode). Please check every field.',
+    fieldsToCheck: 'Highlighted fields need a check.',
+    vehicleMatched: 'Bike auto-selected from plate {plate}',
+    plateNoMatch: 'Plate {plate} on the receipt doesn\'t match {bike}',
+    kmFromOdometer: 'Not on the receipt. Using current odometer, please confirm.',
+    shopName: 'Shop / workshop',
+    shopNamePlaceholder: 'e.g. HK Auto Credit Sdn. Bhd.',
+    receiptItems: 'Receipt items',
+    itemName: 'Item name',
+    itemTypePart: 'Part',
+    itemTypeLabour: 'Labour',
+    itemTypeOther: 'Other',
+    addItem: 'Add item',
+    removeItem: 'Remove item',
+    itemsTotal: 'Items total',
+    receiptTotal: 'Receipt total',
+    itemsMismatch: 'Items add up to RM {sum}, but the receipt total is RM {total}. Check for a missing or misread line.',
+    itemsCostSync: 'Parts and labour costs update from this list.',
     manualEntry: 'Manual Entry',
     typeDetailsYourself: 'Type details yourself',
     costBreakdown: 'Cost Breakdown',
@@ -1280,6 +1378,55 @@ export const translations: Record<Language, Translations> = {
     chooseMethod: 'Pilih kaedah pilihan anda',
     scanReceipt: 'Imbas Resit',
     autoFillFromPhoto: 'Isi automatik dari foto',
+    // Receipt auto-fill
+    receiptScansThisMonth: 'Imbasan resit bulan ini',
+    resetsOn: 'Set semula {date}',
+    showDebug: 'Tunjuk debug',
+    hideDebug: 'Sembunyi debug',
+    debugEngine: 'Enjin: Gemini 2.5 Flash (sandaran: Google Cloud Vision)',
+    debugCompress: 'Foto dikecilkan kepada sekitar 1600px sebelum dimuat naik',
+    debugConsole: 'Semak konsol pelayar (F12) untuk log terperinci',
+    scanReceiptIntro: 'Ambil foto atau muat naik resit bengkel anda. Kami akan isi tarikh, item, kos dan motosikal untuk anda.',
+    takePhoto: 'Ambil Foto',
+    useCamera: 'Guna kamera',
+    fromGallery: 'Dari galeri',
+    loadingShort: 'Memuatkan...',
+    scanningReceipt: 'Mengimbas resit...',
+    scanningReceiptDesc: 'Membaca item, kos dan butiran dengan AI',
+    scanUsuallyTakes: 'Biasanya mengambil masa 3–8 saat',
+    scanFailed: 'Imbasan gagal',
+    lowScanQuota: 'Kuota imbasan rendah',
+    lowQuotaMessage: 'Anda hanya ada {n} imbasan lagi bulan ini.',
+    quotaResetsOn: 'Kuota anda akan diset semula pada {date}.',
+    continueAnyway: 'Teruskan juga',
+    monthlyLimitReached: 'Had imbasan bulanan dicapai ({used}/{limit}). Diset semula pada {date}.',
+    quotaCheckFailed: 'Tidak dapat menyemak kuota imbasan. Sila cuba lagi.',
+    scanErrNotImage: 'Sila pilih fail imej (JPG, PNG).',
+    scanErrNotSignedIn: 'Sila log masuk semula untuk mengimbas resit.',
+    scanErrAuth: 'Sesi anda telah tamat. Sila log masuk semula.',
+    scanErrNoText: 'Resit ini tidak dapat dibaca. Cuba foto yang lebih jelas dan terang, atau isi butiran secara manual.',
+    scanErrTooLarge: 'Imej terlalu besar. Cuba foto yang lebih kecil.',
+    scanErrNetwork: 'Tiada sambungan. Semak internet anda dan cuba lagi.',
+    scanErrServer: 'Imbasan tidak tersedia sekarang. Sila cuba lagi nanti atau isi butiran secara manual.',
+    scannedWithAi: 'Diisi daripada resit anda dengan AI. Sila semak sebelum simpan.',
+    scannedWithBackup: 'Diisi daripada resit anda (mod asas). Sila semak setiap medan.',
+    fieldsToCheck: 'Medan yang ditanda perlu disemak.',
+    vehicleMatched: 'Motosikal dipilih automatik dari nombor plat {plate}',
+    plateNoMatch: 'Nombor plat {plate} pada resit tidak sepadan dengan {bike}',
+    kmFromOdometer: 'Tiada pada resit. Guna odometer semasa, sila sahkan.',
+    shopName: 'Kedai / bengkel',
+    shopNamePlaceholder: 'cth. HK Auto Credit Sdn. Bhd.',
+    receiptItems: 'Item resit',
+    itemName: 'Nama item',
+    itemTypePart: 'Alat ganti',
+    itemTypeLabour: 'Upah',
+    itemTypeOther: 'Lain-lain',
+    addItem: 'Tambah item',
+    removeItem: 'Buang item',
+    itemsTotal: 'Jumlah item',
+    receiptTotal: 'Jumlah resit',
+    itemsMismatch: 'Jumlah item RM {sum}, tetapi jumlah resit RM {total}. Semak jika ada baris yang tertinggal atau salah baca.',
+    itemsCostSync: 'Kos alat ganti dan upah dikemas kini dari senarai ini.',
     manualEntry: 'Kemasukan Manual',
     typeDetailsYourself: 'Taip butiran sendiri',
     costBreakdown: 'Pecahan Kos',
@@ -1842,6 +1989,10 @@ export const translations: Record<Language, Translations> = {
     adminTabTeam: 'Pasukan',
   },
 };
+
+/** Replace {placeholders} in a translated string. */
+export const fmt = (str: string, vars: Record<string, string | number>): string =>
+  str.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`));
 
 export const getTranslation = (lang: Language): Translations => {
   return translations[lang];

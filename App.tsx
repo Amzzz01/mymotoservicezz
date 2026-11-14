@@ -496,6 +496,7 @@ function App() {
                     onCancelEdit={handleCancelEdit}
                     openChoiceTrigger={openChoiceTrigger}
                     openScannerTrigger={openScannerTrigger}
+                    onSelectVehicle={setActive}
                   />
                   <AISuggestion
                     records={records}

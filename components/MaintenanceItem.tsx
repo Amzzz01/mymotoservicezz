@@ -1,6 +1,7 @@
 import React from 'react';
 import { MaintenanceRecord } from '../types';
 import { useApp } from '../context/AppContext';
+import ReceiptItemsTable from './ReceiptItemsTable';
 
 interface MaintenanceItemProps {
   record: MaintenanceRecord;
@@ -51,7 +52,7 @@ const MaintenanceItem: React.FC<MaintenanceItemProps> = ({ record, onDelete, onE
     timeZone: 'UTC',
   });
 
-  const hasAdditionalInfo = record.notes || record.photos || record.partsCost || record.laborCost;
+  const hasAdditionalInfo = record.notes || record.photos || record.partsCost || record.laborCost || (record.items && record.items.length > 0);
 
   const handlePhotoClick = (photo: string, index: number) => {
     setSelectedPhoto(photo);
@@ -99,6 +100,9 @@ const MaintenanceItem: React.FC<MaintenanceItemProps> = ({ record, onDelete, onE
 
               <div className="pl-7">
                   <p className="text-slate-800 dark:text-slate-100 text-base sm:text-lg mb-2">{record.description}</p>
+                  {record.shopName && (
+                    <p className="text-sm text-slate-500 dark:text-slate-400 -mt-1 mb-2">{record.shopName}</p>
+                  )}
                   <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3 text-sm text-slate-500 dark:text-slate-400">
                       <div className="flex items-center gap-1.5">
                           <CalendarIcon className="w-4 h-4 text-slate-400 dark:text-slate-500" />
@@ -134,6 +138,7 @@ const MaintenanceItem: React.FC<MaintenanceItemProps> = ({ record, onDelete, onE
 
                   {showDetails && hasAdditionalInfo && (
                     <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                      {record.items && record.items.length > 0 && <ReceiptItemsTable items={record.items} />}
                       {(record.partsCost || record.laborCost) && (
                         <div className="bg-slate-50 dark:bg-slate-900/50 rounded-md p-3">
                           <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{t.costBreakdown}</h4>

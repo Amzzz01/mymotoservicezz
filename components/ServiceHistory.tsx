@@ -36,7 +36,10 @@ const ServiceHistory: React.FC<ServiceHistoryProps> = ({ records, onEditRecord, 
     const q = query.trim().toLowerCase();
     const filtered = q
       ? records.filter(r =>
-          r.description.toLowerCase().includes(q) || (r.notes || '').toLowerCase().includes(q)
+          r.description.toLowerCase().includes(q) ||
+          (r.notes || '').toLowerCase().includes(q) ||
+          (r.shopName || '').toLowerCase().includes(q) ||
+          (r.items || []).some(i => i.name.toLowerCase().includes(q))
         )
       : records;
 

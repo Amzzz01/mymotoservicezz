@@ -2,13 +2,18 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
+  "functions": {
+    "api/scan-receipt.ts": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
     {
       "source": "/__/auth/:path*",
       "destination": "https://mymotolog-b5fb2.firebaseapp.com/__/auth/:path*"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ],

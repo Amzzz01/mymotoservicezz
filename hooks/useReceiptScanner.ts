@@ -1,77 +1,56 @@
-import { useState } from 'react';
-import { scanReceipt } from '../services/receiptScanner';
-import { ScannedReceiptData } from '../types';
+import { useCallback, useState } from 'react';
+import { scanReceipt, ReceiptScanError, ReceiptScanErrorCode, ReceiptScanOutput } from '../services/receiptScanner';
 
 interface UseReceiptScannerReturn {
   scanning: boolean;
-  error: string | null;
-  scannedData: ScannedReceiptData | null;
-  scanReceiptImage: (file: File) => Promise<void>;
+  /** Error code (translate in the UI) */
+  errorCode: ReceiptScanErrorCode | null;
+  /** Raw error detail for the debug panel */
+  errorDetail: string | null;
+  scanReceiptImage: (file: File) => Promise<ReceiptScanOutput | null>;
   clearError: () => void;
-  clearData: () => void;
 }
 
 /**
- * Hook for scanning receipts using Google Cloud Vision API
+ * Hook for scanning receipts via /api/scan-receipt (Gemini + Vision fallback).
+ * Returns the result directly from scanReceiptImage so callers don't need effects.
  */
 export function useReceiptScanner(): UseReceiptScannerReturn {
   const [scanning, setScanning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [scannedData, setScannedData] = useState<ScannedReceiptData | null>(null);
+  const [errorCode, setErrorCode] = useState<ReceiptScanErrorCode | null>(null);
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
 
-  const scanReceiptImage = async (file: File) => {
-    // Validate file
-    if (!file.type.startsWith('image/')) {
-      setError('Please select a valid image file');
-      return;
-    }
-
-    // Check file size (max 4MB for Vision API)
-    const maxSize = 4 * 1024 * 1024; // 4MB
-    if (file.size > maxSize) {
-      setError('Image is too large. Please select an image under 4MB');
-      return;
-    }
-
+  const scanReceiptImage = useCallback(async (file: File) => {
     setScanning(true);
-    setError(null);
-    setScannedData(null);
-
+    setErrorCode(null);
+    setErrorDetail(null);
     try {
-      const data = await scanReceipt(file);
-      setScannedData(data);
-      
-      // Log what was found for user feedback
-      const foundFields = [];
-      if (data.date) foundFields.push('date');
-      if (data.cost) foundFields.push('cost');
-      if (data.serviceType) foundFields.push('service type');
-      if (data.description) foundFields.push('vendor');
-      if (data.mileage) foundFields.push('mileage');
-      
-      console.log('Successfully extracted:', foundFields.join(', '));
-      
-      if (foundFields.length === 0) {
-        setError('Could not extract receipt data. Please enter details manually or try a clearer image.');
+      const output = await scanReceipt(file);
+      const r = output.result;
+      if (!r.items.length && r.grandTotal === null && !r.date) {
+        setErrorCode('NO_TEXT');
+        return null;
       }
+      return output;
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to scan receipt';
-      setError(errorMessage);
       console.error('Receipt scan error:', err);
+      if (err instanceof ReceiptScanError) {
+        setErrorCode(err.code);
+        setErrorDetail(err.message !== err.code ? err.message : null);
+      } else {
+        setErrorCode('SERVER');
+        setErrorDetail(err instanceof Error ? err.message : null);
+      }
+      return null;
     } finally {
       setScanning(false);
     }
-  };
+  }, []);
 
-  const clearError = () => setError(null);
-  const clearData = () => setScannedData(null);
+  const clearError = useCallback(() => {
+    setErrorCode(null);
+    setErrorDetail(null);
+  }, []);
 
-  return {
-    scanning,
-    error,
-    scannedData,
-    scanReceiptImage,
-    clearError,
-    clearData,
-  };
+  return { scanning, errorCode, errorDetail, scanReceiptImage, clearError };
 }
